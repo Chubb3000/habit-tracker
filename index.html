@@ -4,28 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lock In</title>
-<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E0F12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lock In">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
-/* Soft pastel cards on a quiet page. A day strip on top, one big count, one colour per habit. */
+/* Three colours: blue, white, black. Blue cards, outlined chips, one big count. */
 :root{
-  --bg:#F4F5F7; --surface:#FFFFFF; --ink:#14161A; --ink-2:#6A7280; --line:#E3E6EB;
-  --on:#14161A; --err:#C73A1F;
+  --bg:#FFFFFF; --sheet:#FFFFFF; --surface:#F1F3F8; --ink:#0A0B0D; --ink-2:#5B6270; --line:#E1E5EC;
+  --blue:#1F5BFF; --err:#C73A1F;
   --display:'Bricolage Grotesque','Arial Narrow',system-ui,sans-serif;
   --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
-  :root{ --bg:#0E0F12; --surface:#17191E; --ink:#F3F4F6; --ink-2:#9AA1AD; --line:#262A31; --err:#FF8A70; color-scheme:dark; }
+  :root{ --bg:#000000; --sheet:#101216; --surface:#1A1D23; --ink:#FFFFFF; --ink-2:#9AA1AD; --line:#2A2E36; --blue:#2D66FF; --err:#FF8A70; color-scheme:dark; }
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html,body{height:100%}
@@ -36,8 +36,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cu
 button:disabled{cursor:default}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .vh{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.page{box-sizing:border-box;max-width:560px;min-height:100%;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 120px)}
-.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--ink);color:var(--bg)}
+.page{box-sizing:border-box;max-width:560px;min-height:100%;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 48px)}
+.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--blue);color:#fff}
 .logo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .wordmark{font:800 22px/1 var(--display);letter-spacing:-.035em}
 .brand{display:flex;align-items:center;gap:10px}
@@ -59,7 +59,7 @@ button:disabled{cursor:default}
 .auth-sub{margin:12px 0 0;color:var(--ink-2);font-size:18px}
 .auth form{display:flex;flex-direction:column;gap:14px;margin-top:36px}
 .showpw{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink-2);font-size:15px}
-.showpw input{width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.showpw input{width:22px;height:22px;margin:0;accent-color:var(--blue)}
 .msg{margin:0;font-size:14px;line-height:1.45}
 .msg.err{color:var(--err)}
 .msg.ok{color:var(--ink-2);background:var(--surface);border-radius:16px;padding:12px 14px}
@@ -88,129 +88,137 @@ button:disabled{cursor:default}
 <div class="page" id="app" hidden>
 <style>
 .bar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-.acctbtn{width:44px;height:44px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font:700 17px/1 var(--display)}
-.hero{margin-top:26px}
-.daylabel{margin:0;font-size:15px;font-weight:600;color:var(--ink-2)}
-.headline{margin:4px 0 0;font:800 clamp(72px,24vw,100px)/.88 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.acctbtn{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font:700 17px/1 var(--display)}
+.daterow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px}
+.date{font:800 28px/1.1 var(--display);letter-spacing:-.03em;margin:0;min-width:0}
+.navbtns{display:flex;gap:8px;flex:none}
+.nav{width:44px;height:44px;border-radius:14px;border:1.5px solid var(--ink);display:grid;place-items:center}
+.nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.nav:disabled{opacity:.25}
+.hero{margin-top:18px}
+.headline{margin:0;font:800 clamp(80px,26vw,112px)/.88 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .headline.small{font-size:clamp(44px,14vw,60px);line-height:1}
-.hl-sub{margin:8px 0 0;font-size:18px;color:var(--ink-2)}
-.ribbon{display:flex;gap:5px;margin-top:20px}
-.seg{flex:1;height:8px;border-radius:4px;background:var(--line);transition:background-color .3s}
-.seg.on{background:var(--c)}
-.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;margin:24px -16px 0;padding:4px 16px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.days::-webkit-scrollbar{display:none}
-.dchip{flex:none;scroll-snap-align:center;width:54px;height:80px;border-radius:22px;background:var(--surface);border:1.5px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-.dl{font-size:12px;font-weight:600;color:var(--ink-2)}
-.dn{font:800 21px/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.dd{width:6px;height:6px;border-radius:50%;background:transparent}
-.dchip[data-s="some"] .dd{background:var(--ink-2);opacity:.55}
-.dchip[data-s="all"] .dd{background:var(--ink)}
-.dchip.today:not(.sel){border-color:var(--ink)}
-.dchip.sel{background:var(--ink);color:var(--bg)}
-.dchip.sel .dl{color:var(--bg);opacity:.65}
-.dchip.sel[data-s="all"] .dd,.dchip.sel[data-s="some"] .dd{background:var(--bg);opacity:1}
+.hl-sub{margin:10px 0 0;font-size:19px;color:var(--ink-2)}
+.todaybtn{margin-top:10px;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.filters{display:flex;gap:8px;margin-top:22px}
+.fchip{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);font:600 15px/1 var(--body);display:flex;align-items:center;gap:7px}
+.fchip em{font-style:normal;opacity:.55;font-variant-numeric:tabular-nums}
+.fchip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.fchip[aria-pressed="true"] em{opacity:.7}
 .notice{margin:14px 0 0;padding:12px 14px;border-radius:16px;background:var(--surface);font-size:14px;color:var(--ink-2)}
 .notice:empty{display:none}
 .status{margin:28px 0 0;color:var(--ink-2)}
-.list{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.cards{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.cards>#list{display:contents}
+.filter-empty{margin:6px 2px 4px;color:var(--ink-2)}
 </style>
   <header class="bar">
     <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="wordmark">Lock In</span></div>
     <button type="button" class="acctbtn" id="acctBtn" aria-label="Account"><span id="acctInitial">·</span></button>
   </header>
+  <section class="daterow">
+    <h2 class="date" id="dateText" aria-live="polite"></h2>
+    <div class="navbtns">
+      <button type="button" class="nav" id="prevDay" aria-label="Previous day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="nav" id="nextDay" aria-label="Next day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </section>
   <section class="hero">
-    <p class="daylabel" id="dayLabel"></p>
     <h1 class="headline" id="headline" aria-live="polite"></h1>
     <p class="hl-sub" id="hlSub"></p>
+    <button type="button" class="todaybtn" id="todayBtn" hidden>Back to today</button>
   </section>
-  <div class="ribbon" id="ribbon" aria-hidden="true"></div>
-  <nav class="days" id="days" aria-label="Pick a day"></nav>
+  <div class="filters" id="filters" role="group" aria-label="Show habits" hidden>
+    <button type="button" class="fchip" data-f="all" aria-pressed="true"><span>All</span><em></em></button>
+    <button type="button" class="fchip" data-f="todo" aria-pressed="false"><span>To do</span><em></em></button>
+    <button type="button" class="fchip" data-f="done" aria-pressed="false"><span>Done</span><em></em></button>
+  </div>
   <p class="notice" id="notice" role="status"></p>
   <p class="status" id="status">Loading your habits…</p>
 
 <style>
-.row{display:flex;align-items:center;gap:14px;min-height:96px;padding:10px 12px 10px 22px;border-radius:30px;color:var(--ink);background:var(--surface);background:color-mix(in srgb,var(--c) 17%,var(--surface));transition:background-color .35s,color .35s}
-.row.done{background:var(--c);color:var(--on)}
-.body{flex:1;min-width:0;min-height:48px;display:flex;flex-direction:column;justify-content:center;gap:7px;text-align:left;padding:10px 0;border-radius:18px}
+.row{position:relative;border-radius:30px;background:var(--blue);color:#fff;transition:transform .18s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.row.holding{transform:scale(.97)}
+.main{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;min-height:96px;padding:10px 12px 10px 22px;border-radius:30px;text-align:left;color:inherit}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
 .name{font:600 19px/1.2 var(--body);overflow-wrap:anywhere}
-.meta{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;opacity:.72}
+.meta{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:rgba(255,255,255,.88)}
 .meta svg{width:14px;height:14px;flex:none;fill:currentColor}
 .meta b{font-weight:700;font-variant-numeric:tabular-nums}
-.check{flex:none;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;border:2.5px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,var(--surface) 65%,transparent);transition:background-color .25s,border-color .25s}
-.check svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.check{flex:none;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;border:2.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);transition:background-color .25s,border-color .25s}
+.check svg{width:28px;height:28px;fill:none;stroke:var(--blue);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .check svg path{stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .28s .06s}
-.row.done .check{background:var(--on);border-color:var(--on)}
+.row.done .check{background:#fff;border-color:#fff}
 .row.done .check svg path{stroke-dashoffset:0}
 .check.pop{animation:pop .32s ease-out}
 @keyframes pop{0%{transform:scale(.86)}55%{transform:scale(1.1)}100%{transform:scale(1)}}
+.editkb{position:absolute;top:8px;right:86px;min-height:32px;padding:0 12px;border-radius:999px;background:#fff;color:var(--blue);font:600 13px/1 var(--body);opacity:0;pointer-events:none}
+.editkb:focus-visible{opacity:1;pointer-events:auto}
+.addcard{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;min-height:96px;padding:10px 12px 10px 22px;border-radius:30px;border:2px dashed var(--blue);background:var(--surface);background:color-mix(in srgb,var(--blue) 8%,var(--bg));color:var(--blue);text-align:left}
+.addcard .name{font-weight:700}
+.addcard .meta{color:var(--ink-2)}
+.plus{flex:none;width:60px;height:60px;border-radius:50%;background:var(--blue);display:grid;place-items:center}
+.plus svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
+.addcard:disabled{opacity:.45}
+.hint{margin:16px 0 0;text-align:center;font-size:13px;color:var(--ink-2)}
 </style>
-  <main class="list" id="list"></main>
+  <div class="cards">
+    <div id="list"></div>
+    <p class="filter-empty" id="filterEmpty" hidden></p>
+    <button type="button" class="addcard" id="addCard" hidden>
+      <span class="txt"><span class="name">New habit</span><span class="meta">Tap to add one</span></span>
+      <span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+    </button>
+  </div>
+  <p class="hint" id="hint" hidden>Tap to check off. Hold to edit.</p>
 
 <style>
 .empty{margin-top:30px}
-.empty h2{font:800 30px/1.1 var(--display);letter-spacing:-.03em;margin:0}
-.empty p{margin:8px 0 18px;color:var(--ink-2)}
+.empty h2{font:800 26px/1.1 var(--display);letter-spacing:-.03em;margin:0}
+.empty p{margin:8px 0 16px;color:var(--ink-2)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{background:var(--surface);border-radius:999px;padding:12px 18px;font-weight:500;min-height:44px}
-.chip:active{background:var(--line)}
+.chip{border:1.5px solid var(--ink);border-radius:999px;padding:0 18px;font-weight:600;min-height:44px}
+.chip:active{background:var(--surface)}
 </style>
   <section class="empty" id="empty" hidden>
-    <h2 id="emptyTitle">Nothing locked in yet</h2>
-    <p id="emptyText">Pick a few to begin, or add your own below.</p>
+    <h2 id="emptyTitle">Quick start</h2>
+    <p id="emptyText">Tap one to add it.</p>
     <div class="chips" id="chips"></div>
   </section>
 </div>
 
 <style>
-.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);height:58px;padding:0 28px 0 22px;border-radius:29px;background:var(--ink);color:var(--bg);font:600 17px/1 var(--body);display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;box-shadow:0 10px 30px rgba(10,12,16,.22)}
-.fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
-.fab:disabled{opacity:.45}
-.fab:focus-visible{outline-color:var(--ink);outline-offset:3px}
-</style>
-<button type="button" class="fab" id="fab" disabled hidden>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New habit
-</button>
-
-<style>
-.scrim{position:fixed;inset:0;background:rgba(8,10,14,.5);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
 .scrim.open{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--surface);border-radius:32px 32px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateY(100%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;box-shadow:0 -12px 40px rgba(8,10,14,.22)}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--sheet);border-radius:32px 32px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateY(100%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
 .sheet.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .sheet-head h2{font:800 26px/1.1 var(--display);letter-spacing:-.03em;margin:0}
-.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg)}
+.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface)}
 .iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .iconbtn:disabled{opacity:.3}
 .field{display:block}
-.field span,.swatches legend{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:7px;padding:0}
+.field span{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:7px}
 .field input[type=text],.field input[type=email],.field input[type=password]{box-sizing:border-box;width:100%;height:56px;border-radius:18px;border:0;background:var(--surface);color:var(--ink);font:500 17px var(--body);padding:0 18px;outline-offset:2px}
-.auth .field input{background:var(--surface)}
-.sheet .field input{background:var(--bg)}
-.swatches{border:0;margin:18px 0 0;padding:0;min-width:0}
-.swatch-row{display:flex;gap:10px;flex-wrap:wrap}
-.sw{position:relative;display:block;width:44px;height:44px;cursor:pointer}
-.sw span{position:absolute;inset:4px;border-radius:50%;background:var(--c);transition:box-shadow .15s}
-.sw input:checked+span{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
-.sw input:focus-visible+span{outline:3px solid var(--ink);outline-offset:6px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
-.stat{background:color-mix(in srgb,var(--c) 18%,var(--surface));border-radius:20px;padding:14px 12px}
+.stat{background:var(--surface);background:color-mix(in srgb,var(--blue) 12%,var(--sheet));border-radius:20px;padding:14px 12px}
 .stat b{display:block;font:800 28px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .stat span{display:block;margin-top:5px;font-size:12px;color:var(--ink-2)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
 .cal-head h3{font:700 18px/1 var(--display);margin:0}
 .cal-dow,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal-dow{margin:4px 0 6px;font-size:12px;font-weight:600;color:var(--ink-2);text-align:center}
-.cal button{height:42px;border-radius:14px;background:var(--bg);font:500 15px/1 var(--body);font-variant-numeric:tabular-nums;display:grid;place-items:center}
-.cal button.on{background:var(--c);color:var(--on);font-weight:700}
-.cal button.today{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.cal button{height:42px;border-radius:14px;background:var(--surface);font:500 15px/1 var(--body);font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.cal button.on{background:var(--blue);color:#fff;font-weight:700}
+.cal button.today{box-shadow:0 0 0 2px var(--sheet),0 0 0 3.5px var(--ink)}
 .cal button.future{opacity:.3}
 .cal button.void{visibility:hidden}
 .cal button.gone{display:none}
 .primary{display:block;width:100%;height:58px;border-radius:29px;background:var(--ink);color:var(--bg);font:600 17px var(--body);margin-top:22px}
 .auth .primary{margin-top:6px}
 .primary:disabled{opacity:.4}
-.danger{display:block;width:100%;height:52px;border-radius:26px;margin-top:16px;color:var(--err);font:600 16px var(--body);background:var(--bg)}
+.danger{display:block;width:100%;height:52px;border-radius:26px;margin-top:16px;color:var(--err);font:600 16px var(--body);background:var(--surface)}
 .danger.armed{background:#C73A1F;color:#fff}
 .acct-email{margin:0;color:var(--ink-2);overflow-wrap:anywhere}
 </style>
@@ -223,7 +231,6 @@ button:disabled{cursor:default}
   </div>
   <div id="habitFields">
     <label class="field"><span>Name</span><input id="nameInput" type="text" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="e.g. Walk after lunch"></label>
-    <fieldset class="swatches"><legend>Colour</legend><div class="swatch-row" id="swatches"></div></fieldset>
   </div>
   <div id="detail" hidden>
     <div class="stats">
@@ -261,12 +268,8 @@ const FIREBASE_CONFIG = {
   "appId": "1:273365467478:web:a45ab89113207e09e896f7"
 };
 
-const PALETTE = { coral:'#FF8A6B', amber:'#FFC93C', mint:'#5ED6A0', sky:'#6EC6F2', blue:'#9AA8FF', pink:'#FF9CC2' };
-const COLOR_NAMES = { coral:'Coral', amber:'Amber', mint:'Mint', sky:'Sky', blue:'Periwinkle', pink:'Pink' };
-const COLOR_KEYS = Object.keys(PALETTE);
 const SUGGESTIONS = ['Drink water', 'Walk 20 minutes', 'Read 10 pages', 'Stretch', 'Lights out by 11'];
-const LETTERS = ['S','M','T','W','T','F','S'];
-const DAYS_SHOWN = 28;
+const HOLD_MS = 480;
 const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.4 2.2c.4 3-1.2 4.6-2.7 6.3C8.3 10.1 7 11.6 7 14a5 5 0 0 0 10 0c0-1.7-.7-3-1.6-4.1-.3 1.1-1 1.9-1.9 2.2.4-3.5-.2-7.2-1.1-9.9z"/></svg>';
 const $ = id => document.getElementById(id);
 
@@ -303,8 +306,8 @@ function last30(h, t) {
 }
 function dayWord(k) {
   const t = today();
-  if (k === t) return 'Today';
-  if (k === addDays(t, -1)) return 'Yesterday';
+  if (k === t) return 'today';
+  if (k === addDays(t, -1)) return 'yesterday';
   return parse(k).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
@@ -312,18 +315,20 @@ function dayWord(k) {
 const habits = new Map();
 let auth = null, db = null, uid = null, unsub = null, FV = null, userEmail = '';
 let loaded = false, gotSnapshot = false, loadTimer = null, delTimer = null;
-let sheet = null, lastDay = today(), viewKey = today();
+let sheet = null, sheetOpenedAt = 0, lastDay = today(), viewKey = today(), filter = 'all';
+let press = null, suppressUntil = 0;
 const notices = { save: '', slow: '' };
 
 const el = {
   app: $('app'), loadView: $('loadView'), authView: $('authView'), loadMsg: $('loadMsg'),
-  dayLabel: $('dayLabel'), headline: $('headline'), hlSub: $('hlSub'), ribbon: $('ribbon'), days: $('days'),
-  notice: $('notice'), status: $('status'), list: $('list'), empty: $('empty'), chips: $('chips'), fab: $('fab'),
-  emptyTitle: $('emptyTitle'), emptyText: $('emptyText'),
+  dateText: $('dateText'), prevDay: $('prevDay'), nextDay: $('nextDay'), todayBtn: $('todayBtn'),
+  headline: $('headline'), hlSub: $('hlSub'), filters: $('filters'),
+  notice: $('notice'), status: $('status'), list: $('list'), filterEmpty: $('filterEmpty'), addCard: $('addCard'), hint: $('hint'),
+  empty: $('empty'), chips: $('chips'), emptyTitle: $('emptyTitle'), emptyText: $('emptyText'),
   acctBtn: $('acctBtn'), acctInitial: $('acctInitial'), acctEmail: $('acctEmail'), logout: $('logoutBtn'),
   scrim: $('scrim'), sheet: $('sheet'), title: $('sheetTitle'), close: $('closeSheet'), name: $('nameInput'),
   habitFields: $('habitFields'), accountBox: $('accountBox'),
-  swatches: $('swatches'), detail: $('detail'), statCur: $('statCur'), statBest: $('statBest'), statPct: $('statPct'),
+  detail: $('detail'), statCur: $('statCur'), statBest: $('statBest'), statPct: $('statPct'),
   prev: $('prevMonth'), next: $('nextMonth'), month: $('monthLabel'), cal: $('cal'), del: $('delBtn'), add: $('addBtn')
 };
 
@@ -332,7 +337,6 @@ function fromDoc(id, d) {
   return {
     id,
     name: String(d.name || 'Untitled').slice(0, 40),
-    color: PALETTE[d.color] ? d.color : 'coral',
     order: Number(d.order) || 0,
     since: typeof d.since === 'string' && KEY_RE.test(d.since) ? d.since : (done[0] || today()),
     done
@@ -371,7 +375,6 @@ function showView(name) {
   el.loadView.hidden = name !== 'load';
   el.authView.hidden = name !== 'auth';
   el.app.hidden = name !== 'app';
-  el.fab.hidden = name !== 'app';
   window.scrollTo(0, 0);
 }
 function showFatal(msg) { el.loadMsg.textContent = msg; showView('load'); }
@@ -380,7 +383,7 @@ function setLoaded() {
   if (loaded) return;
   loaded = true;
   clearTimeout(loadTimer);
-  el.fab.disabled = false;
+  el.addCard.disabled = false;
 }
 function onSnap(snap) {
   habits.clear();
@@ -397,26 +400,27 @@ function onSnapError(err) {
     ? 'Your Firebase rules do not allow habits yet (permission denied). Add a rule for users/{uid}/habits.'
     : 'Lost the connection to your habits' + (code ? ' (' + code + ')' : '') + '. Refresh the page to reconnect.');
   loaded = true;
-  el.fab.disabled = true;
+  el.addCard.disabled = true;
   render();
 }
 function stopListening() { if (unsub) { unsub(); unsub = null; } }
 function onUser(user) {
   stopListening();
   clearTimeout(loadTimer);
+  cancelPress();
   habits.clear();
   loaded = false; gotSnapshot = false;
   setNotice('save', ''); setNotice('slow', '');
-  el.fab.disabled = true;
+  el.addCard.disabled = true;
   if (sheet) closeSheet();
   if (!user) { uid = null; userEmail = ''; showView('auth'); return; }
   uid = user.uid;
   userEmail = user.email || '';
   el.acctInitial.textContent = (userEmail.trim()[0] || '·').toUpperCase();
   viewKey = today();
+  filter = 'all';
   $('authPass').value = '';
   showView('app');
-  scrollDaysToEnd();
   loadTimer = setTimeout(() => {
     if (loaded) return;
     if (gotSnapshot) { setNotice('slow', 'Showing what is saved on this device. It will sync when you are back online.'); setLoaded(); render(); }
@@ -448,14 +452,13 @@ function toggle(id, k) {
   habitsRef().doc(id).update(upd).then(() => setNotice('save', '')).catch(syncError);
   render();
 }
-function nextColor() { return COLOR_KEYS[habits.size % COLOR_KEYS.length]; }
-function addHabit(name, color) {
+function addHabit(name) {
   name = name.replace(/\s+/g, ' ').trim().slice(0, 40);
   if (!name) return null;
   const ref = habitsRef().doc();
-  const h = { id: ref.id, name, color: PALETTE[color] ? color : nextColor(), order: Date.now(), since: today(), done: [] };
+  const h = { id: ref.id, name, order: Date.now(), since: today(), done: [] };
   habits.set(h.id, h);
-  ref.set({ name: h.name, color: h.color, order: h.order, since: h.since, done: [] }).then(() => setNotice('save', '')).catch(syncError);
+  ref.set({ name: h.name, order: h.order, since: h.since, done: [] }).then(() => setNotice('save', '')).catch(syncError);
   render();
   return h.id;
 }
@@ -472,37 +475,15 @@ function removeHabit(id) {
   render();
 }
 
-/* ---------- day strip ---------- */
-const chipEls = [];
-for (let i = 0; i < DAYS_SHOWN; i++) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'dchip';
-  b.innerHTML = '<span class="dl"></span><span class="dn"></span><i class="dd"></i>';
-  el.days.appendChild(b);
-  chipEls.push(b);
-}
-function scrollDaysToEnd() { requestAnimationFrame(() => { el.days.scrollLeft = el.days.scrollWidth; }); }
-function renderDays(items, t) {
-  chipEls.forEach((b, i) => {
-    const k = addDays(t, i - (DAYS_SHOWN - 1)), d = parse(k);
-    const app = items.filter(h => h.since <= k);
-    const done = app.filter(h => h.done.includes(k)).length;
-    const state = !app.length || !done ? 'none' : done === app.length ? 'all' : 'some';
-    b.dataset.k = k; b.dataset.s = state;
-    b.querySelector('.dl').textContent = LETTERS[d.getDay()];
-    b.querySelector('.dn').textContent = d.getDate();
-    b.classList.toggle('sel', k === viewKey);
-    b.classList.toggle('today', k === t);
-    b.setAttribute('aria-pressed', String(k === viewKey));
-    b.setAttribute('aria-label', dayWord(k) + (state === 'all' ? ', all locked in' : state === 'some' ? ', some locked in' : ''));
-  });
-}
-el.days.addEventListener('click', e => {
-  const b = e.target.closest('.dchip');
+/* ---------- day arrows and filters ---------- */
+el.prevDay.addEventListener('click', () => { viewKey = addDays(viewKey, -1); render(); });
+el.nextDay.addEventListener('click', () => { if (viewKey < today()) { viewKey = addDays(viewKey, 1); render(); } });
+el.todayBtn.addEventListener('click', () => { viewKey = today(); render(); });
+el.filters.addEventListener('click', e => {
+  const b = e.target.closest('.fchip');
   if (!b) return;
-  viewKey = b.dataset.k;
+  filter = b.dataset.f;
   render();
-  b.scrollIntoView({ inline: 'center', block: 'nearest' });
 });
 
 /* ---------- rendering: header, list ---------- */
@@ -511,13 +492,13 @@ function makeRow(id) {
   row.className = 'row';
   row.dataset.id = id;
   row.innerHTML =
-    '<button type="button" class="body" data-act="open"><span class="name"></span><span class="meta"></span></button>' +
-    '<button type="button" class="check" data-act="toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>';
+    '<button type="button" class="main"><span class="txt"><span class="name"></span><span class="meta"></span></span>' +
+    '<span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>' +
+    '<button type="button" class="editkb">Edit</button>';
   return row;
 }
 function updateRow(row, h, k, t) {
   const set = new Set(h.done), done = set.has(k), n = streakOf(set, t);
-  row.style.setProperty('--c', PALETTE[h.color]);
   row.classList.toggle('done', done);
   row.querySelector('.name').textContent = h.name;
   const meta = row.querySelector('.meta');
@@ -529,10 +510,10 @@ function updateRow(row, h, k, t) {
   } else {
     meta.textContent = k === t ? 'Start your streak today' : 'No streak yet';
   }
-  const chk = row.querySelector('.check');
-  chk.setAttribute('aria-pressed', String(done));
-  chk.setAttribute('aria-label', 'Locked in ' + dayWord(k).toLowerCase() + ': ' + h.name);
-  row.querySelector('.body').setAttribute('aria-label', h.name + (n ? ', ' + n + '-day streak' : '') + '. Open details');
+  const main = row.querySelector('.main');
+  main.setAttribute('aria-pressed', String(done));
+  main.setAttribute('aria-label', h.name + (n ? ', ' + n + '-day streak' : '') + ', ' + dayWord(k));
+  row.querySelector('.editkb').setAttribute('aria-label', 'Edit ' + h.name);
 }
 function renderList(items, k, t) {
   const rows = new Map([...el.list.children].map(r => [r.dataset.id, r]));
@@ -556,40 +537,46 @@ function render() {
   const k = viewKey;
   const started = items.filter(h => h.since <= k);
   const view = started.length ? started : items;   // days before any habit existed still count them, so they can be filled in
-  const done = view.filter(h => h.done.includes(k)).length;
+  const isDone = h => h.done.includes(k);
+  const doneN = view.filter(isDone).length;
 
-  el.dayLabel.textContent = loaded ? dayWord(k) : '';
+  el.dateText.textContent = parse(k).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  el.nextDay.disabled = k >= t;
+  el.todayBtn.hidden = k === t;
+
   if (!loaded) { el.headline.textContent = ''; el.hlSub.textContent = ''; el.headline.classList.remove('small'); }
   else if (!view.length) {
     el.headline.textContent = 'Lock in.';
     el.headline.classList.add('small');
     el.hlSub.textContent = 'Add your first habit to begin.';
   } else {
-    el.headline.textContent = done + '/' + view.length;
+    el.headline.textContent = doneN + '/' + view.length;
     el.headline.classList.remove('small');
-    el.hlSub.textContent = done === view.length ? 'All locked in. Nice.' : 'locked in';
+    el.hlSub.textContent = doneN === view.length ? 'All done. Nice.' : 'habits done';
   }
 
-  el.ribbon.replaceChildren();
-  for (const h of view) {
-    const s = document.createElement('span');
-    s.className = 'seg' + (h.done.includes(k) ? ' on' : '');
-    s.style.setProperty('--c', PALETTE[h.color]);
-    el.ribbon.append(s);
-  }
-  renderDays(items, t);
+  el.filters.hidden = !(loaded && view.length);
+  const counts = { all: view.length, todo: view.length - doneN, done: doneN };
+  el.filters.querySelectorAll('.fchip').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.f === filter));
+    b.querySelector('em').textContent = counts[b.dataset.f];
+  });
+  const shown = filter === 'todo' ? view.filter(h => !isDone(h)) : filter === 'done' ? view.filter(isDone) : view;
+  el.filterEmpty.hidden = !(loaded && view.length && !shown.length);
+  el.filterEmpty.textContent = filter === 'todo' ? 'Nothing left to do. All done.' : 'Nothing done yet.';
 
   const unused = SUGGESTIONS.filter(s => !items.some(h => h.name.toLowerCase() === s.toLowerCase()));
   el.status.hidden = loaded;
+  el.addCard.hidden = !loaded;
+  el.hint.hidden = !(loaded && items.length);
   el.empty.hidden = !(loaded && items.length < 3 && unused.length > 0);
-  el.emptyTitle.textContent = items.length ? 'Add a few more' : 'Nothing locked in yet';
-  el.emptyText.textContent = items.length ? 'Tap one to add it, or use New habit below.' : 'Pick a few to begin, or add your own below.';
+  el.emptyTitle.textContent = items.length ? 'Add a few more' : 'Quick start';
   el.chips.querySelectorAll('.chip').forEach(c => { c.hidden = !unused.includes(c.dataset.text); });
-  renderList(items, k, t);
+  renderList(shown, k, t);
   if (sheet) renderSheet();
 }
 
-/* ---------- empty-state suggestions ---------- */
+/* ---------- quick-start suggestions ---------- */
 SUGGESTIONS.forEach(text => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'chip'; b.textContent = '+ ' + text; b.dataset.text = text;
@@ -597,37 +584,61 @@ SUGGESTIONS.forEach(text => {
 });
 el.chips.addEventListener('click', e => {
   const b = e.target.closest('.chip');
-  if (b) addHabit(b.dataset.text, nextColor());
+  if (b) addHabit(b.dataset.text);
 });
 
-/* ---------- list events ---------- */
-el.list.addEventListener('click', e => {
-  const t = e.target.closest('[data-act]');
-  if (!t) return;
-  const id = t.closest('.row').dataset.id;
-  if (t.dataset.act === 'toggle') {
-    toggle(id, viewKey);
-    const row = el.list.querySelector('.row[data-id="' + id + '"]');
-    if (row && row.classList.contains('done')) {
-      const chk = row.querySelector('.check');
-      chk.classList.remove('pop'); void chk.offsetWidth; chk.classList.add('pop');
-    }
-  } else if (t.dataset.act === 'open') openSheet('edit', id, t);
+/* ---------- tap to check off, hold to edit ---------- */
+function cancelPress() {
+  if (!press) return;
+  clearTimeout(press.timer);
+  press.row.classList.remove('holding');
+  press = null;
+}
+el.list.addEventListener('pointerdown', e => {
+  if (sheet) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const main = e.target.closest('.main');
+  if (!main) return;
+  const row = main.closest('.row');
+  cancelPress();
+  row.classList.add('holding');
+  press = { row, x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+    const id = row.dataset.id;
+    press = null;
+    row.classList.remove('holding');
+    suppressUntil = Date.now() + 900;
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+    openSheet('edit', id, main);
+  }, HOLD_MS) };
 });
+document.addEventListener('pointermove', e => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress();
+});
+document.addEventListener('pointerup', cancelPress);
+document.addEventListener('pointercancel', cancelPress);
+el.list.addEventListener('contextmenu', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  e.preventDefault();
+  cancelPress();
+  if (!sheet) { suppressUntil = Date.now() + 900; openSheet('edit', row.dataset.id, row.querySelector('.main')); }
+});
+el.list.addEventListener('click', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  const id = row.dataset.id;
+  if (e.target.closest('.editkb')) { openSheet('edit', id, e.target.closest('.editkb')); return; }
+  if (!e.target.closest('.main') || Date.now() < suppressUntil) return;
+  toggle(id, viewKey);
+  const now = el.list.querySelector('.row[data-id="' + id + '"]');
+  if (now && now.classList.contains('done')) {
+    const chk = now.querySelector('.check');
+    chk.classList.remove('pop'); void chk.offsetWidth; chk.classList.add('pop');
+  }
+});
+el.addCard.addEventListener('click', () => openSheet('new', null, el.addCard));
 
 /* ---------- sheet ---------- */
-COLOR_KEYS.forEach(key => {
-  const label = document.createElement('label');
-  label.className = 'sw';
-  label.style.setProperty('--c', PALETTE[key]);
-  const input = document.createElement('input');
-  input.type = 'radio'; input.name = 'color'; input.value = key; input.className = 'vh';
-  input.setAttribute('aria-label', COLOR_NAMES[key]);
-  label.append(input, document.createElement('span'));
-  el.swatches.append(label);
-});
-const swatchInputs = [...el.swatches.querySelectorAll('input')];
-
 const calCells = [];
 for (let i = 0; i < 42; i++) {
   const b = document.createElement('button');
@@ -638,7 +649,8 @@ for (let i = 0; i < 42; i++) {
 
 function openSheet(kind, id, opener) {
   const n = new Date();
-  sheet = { mode: kind, id: id || null, month: { y: n.getFullYear(), m: n.getMonth() }, color: nextColor(), opener };
+  sheet = { mode: kind, id: id || null, month: { y: n.getFullYear(), m: n.getMonth() }, opener };
+  sheetOpenedAt = Date.now();
   const h = kind === 'edit' ? habits.get(id) : null;
   el.title.textContent = kind === 'edit' ? 'Edit habit' : kind === 'new' ? 'New habit' : 'Account';
   el.habitFields.hidden = kind === 'account';
@@ -652,7 +664,7 @@ function openSheet(kind, id, opener) {
   renderSheet();
   el.sheet.inert = false;
   el.sheet.setAttribute('aria-hidden', 'false');
-  el.app.inert = true; el.fab.inert = true;
+  el.app.inert = true;
   document.documentElement.classList.add('locked');
   el.scrim.classList.add('open');
   el.sheet.classList.add('open');
@@ -668,19 +680,15 @@ function closeSheet() {
   el.scrim.classList.remove('open');
   el.sheet.setAttribute('aria-hidden', 'true');
   el.sheet.inert = true;
-  el.app.inert = false; el.fab.inert = false;
+  el.app.inert = false;
   document.documentElement.classList.remove('locked');
   if (document.activeElement && el.sheet.contains(document.activeElement)) document.activeElement.blur();
   if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
 }
 function renderSheet() {
-  if (sheet.mode === 'account') return;
-  const h = sheet.mode === 'edit' ? habits.get(sheet.id) : null;
-  if (sheet.mode === 'edit' && !h) { closeSheet(); return; }
-  const color = h ? h.color : sheet.color;
-  el.sheet.style.setProperty('--c', PALETTE[color]);
-  swatchInputs.forEach(i => { i.checked = i.value === color; });
-  if (!h) return;
+  if (sheet.mode !== 'edit') return;
+  const h = habits.get(sheet.id);
+  if (!h) { closeSheet(); return; }
   const t = today(), set = new Set(h.done);
   el.statCur.textContent = streakOf(set, t);
   el.statBest.textContent = bestOf(h.done);
@@ -715,9 +723,8 @@ function resetDelete() {
 }
 
 el.close.addEventListener('click', closeSheet);
-el.scrim.addEventListener('click', closeSheet);
+el.scrim.addEventListener('click', () => { if (Date.now() - sheetOpenedAt > 700) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) closeSheet(); });
-el.fab.addEventListener('click', () => openSheet('new', null, el.fab));
 el.acctBtn.addEventListener('click', () => openSheet('account', null, el.acctBtn));
 
 el.name.addEventListener('input', () => { if (sheet && sheet.mode === 'new') el.add.disabled = !el.name.value.trim(); });
@@ -731,18 +738,11 @@ el.name.addEventListener('change', () => {
   if (v !== h.name) updateHabit(h.id, { name: v });
   el.name.value = v;
 });
-el.swatches.addEventListener('change', e => {
-  const key = e.target.value;
-  if (!PALETTE[key] || !sheet) return;
-  if (sheet.mode === 'new') { sheet.color = key; renderSheet(); return; }
-  const h = habits.get(sheet.id);
-  if (h && h.color !== key) updateHabit(h.id, { color: key });
-});
 el.add.addEventListener('click', () => {
   if (!sheet || sheet.mode !== 'new') return;
-  const id = addHabit(el.name.value, sheet.color);
+  const id = addHabit(el.name.value);
   if (!id) return;
-  sheet.opener = el.fab;
+  sheet.opener = el.addCard;
   closeSheet();
   const row = el.list.querySelector('.row[data-id="' + id + '"]');
   if (row) row.scrollIntoView({ block: 'nearest' });
