@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Habit Tracker</title>
+<meta name="theme-color" content="#0D1217">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<script>
+  // Same theme choice as Food Tracker (they share this site's storage): dark unless Settings says light or auto.
+  (function () {
+    var t = 'dark';
+    try { var s = localStorage.getItem('theme'); if (s === 'light' || s === 'auto') t = s; } catch (e) {}
+    var r = document.documentElement;
+    if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+/* Layout: one phone-width column. A huge date numeral over a ribbon of day segments, then habit cards. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --ink:#0F1720; --ink-2:#5A6676; --line:#D6DCE3;
+  --on:#0F1720; --err:#C73A1F;
+  --display:'Bricolage Grotesque','Arial Narrow',system-ui,sans-serif;
+  --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){ --bg:#0D1217; --surface:#161D25; --ink:#EDF2F7; --ink-2:#97A3B2; --line:#2A343F; --err:#FF8A70; color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --bg:#0D1217; --surface:#161D25; --ink:#EDF2F7; --ink-2:#97A3B2; --line:#2A343F; --err:#FF8A70; color-scheme:dark; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{height:100%}
+html.locked{overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.vh{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.page{box-sizing:border-box;max-width:560px;min-height:100%;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 22px) 16px calc(env(safe-area-inset-bottom,0px) + 112px)}
+</style>
+</head>
+<body>
+
+<div class="page" id="loadView">
+<style>
+.loadmsg{margin:40vh 0 0;text-align:center;color:var(--ink-2)}
+</style>
+  <p class="loadmsg" id="loadMsg">Loading…</p>
+</div>
+
+<div class="page" id="authView" hidden>
+<style>
+.auth-title{font:800 clamp(52px,17vw,72px)/.9 var(--display);letter-spacing:-.04em;margin:28px 0 0}
+.auth-sub{margin:10px 0 0;color:var(--ink-2)}
+.auth h2{font:800 24px/1.1 var(--display);letter-spacing:-.025em;margin:32px 0 14px}
+.auth form{display:flex;flex-direction:column;gap:14px}
+.showpw{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink-2);font-size:15px}
+.showpw input{width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.msg{margin:0;font-size:14px;line-height:1.45}
+.msg.err{color:var(--err)}
+.msg.ok{color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.msg:empty{display:none}
+.link{text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 2px;color:var(--ink)}
+.link:disabled{color:var(--ink-2);text-decoration:none}
+.authlinks{margin:6px 0 0;color:var(--ink-2);font-size:15px}
+.authlinks a{color:var(--ink)}
+</style>
+  <div class="auth">
+    <h1 class="auth-title">Habit Tracker</h1>
+    <p class="auth-sub">Log in with your existing account.</p>
+    <h2>Log in</h2>
+    <form id="authForm" novalidate>
+      <label class="field"><span>Email</span><input id="authEmail" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" inputmode="email" required></label>
+      <label class="field"><span>Password</span><input id="authPass" type="password" autocomplete="current-password" required></label>
+      <label class="showpw"><input type="checkbox" id="showPass"> Show password</label>
+      <p class="msg err" id="authErr" role="alert"></p>
+      <p class="msg ok" id="authOk"></p>
+      <button type="submit" class="primary" id="authSubmit">Log in</button>
+    </form>
+    <p class="authlinks"><button type="button" class="link" id="forgotBtn">Forgot password?</button></p>
+    <p class="authlinks">There is no sign-up here. Use the account you already have.</p>
+  </div>
+</div>
+
+<div class="page" id="app" hidden>
+<style>
+.top{display:flex;align-items:flex-end;gap:14px}
+.dnum{font:800 clamp(76px,25vw,112px)/.8 var(--display);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.dtxt{padding-bottom:4px;min-width:0}
+.dow{display:block;font:800 26px/1.05 var(--display);letter-spacing:-.02em}
+.my{display:block;color:var(--ink-2);font-size:15px;margin-top:2px}
+.ribbon{display:flex;gap:4px;margin-top:20px}
+.seg{flex:1;height:12px;border-radius:6px;background:var(--line);transition:background-color .25s}
+.seg.on{background:var(--c)}
+.sum{margin:10px 0 0;font-size:15px;color:var(--ink-2)}
+.notice{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+.notice:empty{display:none}
+.status{margin:28px 0 0;color:var(--ink-2)}
+.list{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.acct{margin:32px 0 0;font-size:13px;color:var(--ink-2);display:flex;align-items:center;flex-wrap:wrap;column-gap:10px}
+.acct .link{font-size:13px}
+</style>
+  <header class="top">
+    <div class="dnum" id="dnum" aria-hidden="true">&nbsp;</div>
+    <div class="dtxt"><span class="dow" id="dow"></span><span class="my" id="my"></span></div>
+  </header>
+  <div class="ribbon" id="ribbon" aria-hidden="true"></div>
+  <p class="sum" id="sum" aria-live="polite"></p>
+  <p class="notice" id="notice" role="status"></p>
+  <p class="status" id="status">Loading your habits…</p>
+
+<style>
+.row{display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-areas:"check head" "check strip";column-gap:12px;row-gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px}
+.check{grid-area:check;width:48px;height:48px;border-radius:50%;border:2.5px solid var(--ink-2);display:grid;place-items:center;transition:background-color .2s,border-color .2s}
+.check svg{width:26px;height:26px;fill:none;stroke:var(--on);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.check svg path{stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .25s .05s}
+.check.on{background:var(--c);border-color:var(--c)}
+.check.on svg path{stroke-dashoffset:0}
+.check.pop{animation:pop .28s ease-out}
+@keyframes pop{0%{transform:scale(.88)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.head{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;min-height:44px;border-radius:10px}
+.name{font:600 17px/1.25 var(--body);min-width:0;overflow-wrap:anywhere}
+.streak{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.streak b{font:800 26px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.streak i{font-style:normal;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin-top:2px}
+.streak.zero b{color:var(--ink-2)}
+.strip{grid-area:strip;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.day{height:32px;border-radius:9px;border:1.5px solid var(--line);color:var(--ink-2);font:600 12px/1 var(--body);display:grid;place-items:center}
+.day.on{background:var(--c);border-color:var(--c);color:var(--on)}
+.day.today{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+</style>
+  <main class="list" id="list"></main>
+
+<style>
+.empty{margin-top:28px}
+.empty h2{font:800 28px/1.1 var(--display);letter-spacing:-.025em;margin:0}
+.empty p{margin:6px 0 16px;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:11px 16px;font-weight:500;min-height:44px}
+.chip:active{background:var(--line)}
+</style>
+  <section class="empty" id="empty" hidden>
+    <h2 id="emptyTitle">Start a chain</h2>
+    <p id="emptyText">Pick a few to begin, or add your own below.</p>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <p class="acct"><span id="acct"></span><button type="button" class="link" id="logoutBtn">Log out</button></p>
+</div>
+
+<style>
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:min(calc(100% - 32px),528px);height:56px;border-radius:28px;background:var(--ink);color:var(--bg);font:600 17px/1 var(--body);display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px rgba(8,12,16,.22)}
+.fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.fab:disabled{opacity:.45}
+.fab:focus-visible{outline-color:var(--ink);outline-offset:3px}
+</style>
+<button type="button" class="fab" id="fab" disabled hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New habit
+</button>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(8,12,16,.52);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateY(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;box-shadow:0 -10px 40px rgba(8,12,16,.25)}
+.sheet.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sheet-head h2{font:800 24px/1.1 var(--display);letter-spacing:-.025em;margin:0}
+.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg)}
+.iconbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn:disabled{opacity:.3}
+.field{display:block}
+.field span,.swatches legend{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px;padding:0}
+.field input[type=text],.field input[type=email],.field input[type=password]{box-sizing:border-box;width:100%;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:500 17px var(--body);padding:0 14px;outline-offset:2px}
+.sheet .field input{background:var(--bg)}
+.swatches{border:0;margin:16px 0 0;padding:0;min-width:0}
+.swatch-row{display:flex;gap:10px;flex-wrap:wrap}
+.sw{position:relative;display:block;width:44px;height:44px;cursor:pointer}
+.sw span{position:absolute;inset:4px;border-radius:50%;background:var(--c);transition:box-shadow .15s}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
+.sw input:focus-visible+span{outline:3px solid var(--ink);outline-offset:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.stat{background:var(--bg);border-radius:14px;padding:12px}
+.stat b{display:block;font:800 28px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:4px;font-size:12px;color:var(--ink-2)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.cal-head h3{font:700 18px/1 var(--display);margin:0}
+.cal-dow,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-dow{margin:4px 0 6px;font-size:12px;font-weight:600;color:var(--ink-2);text-align:center}
+.cal button{height:40px;border-radius:11px;border:1.5px solid var(--line);font:500 15px/1 var(--body);font-variant-numeric:tabular-nums;display:grid;place-items:center}
+.cal button.on{background:var(--c);border-color:var(--c);color:var(--on);font-weight:700}
+.cal button.today{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.cal button.future{opacity:.35}
+.cal button.void{visibility:hidden}
+.cal button.gone{display:none}
+.primary{display:block;width:100%;height:54px;border-radius:27px;background:var(--ink);color:var(--bg);font:600 17px var(--body);margin-top:20px}
+.auth .primary{margin-top:6px}
+.primary:disabled{opacity:.4}
+.danger{display:block;width:100%;height:48px;border-radius:24px;margin-top:16px;color:var(--err);font:600 16px var(--body);border:1.5px solid var(--line)}
+.danger.armed{background:#C73A1F;border-color:#C73A1F;color:#fff}
+</style>
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true" inert>
+  <div class="grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="sheetTitle">New habit</h2>
+    <button type="button" class="iconbtn" id="closeSheet" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <label class="field"><span>Name</span><input id="nameInput" type="text" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="e.g. Walk after lunch"></label>
+  <fieldset class="swatches"><legend>Colour</legend><div class="swatch-row" id="swatches"></div></fieldset>
+  <div id="detail" hidden>
+    <div class="stats">
+      <div class="stat"><b id="statCur">0</b><span>Current streak</span></div>
+      <div class="stat"><b id="statBest">0</b><span>Best streak</span></div>
+      <div class="stat"><b id="statPct">0%</b><span>Last 30 days</span></div>
+    </div>
+    <div class="cal-head">
+      <button type="button" class="iconbtn" id="prevMonth" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <h3 id="monthLabel"></h3>
+      <button type="button" class="iconbtn" id="nextMonth" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="cal-dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div class="cal" id="cal"></div>
+    <button type="button" class="danger" id="delBtn">Delete habit</button>
+  </div>
+  <button type="button" class="primary" id="addBtn" disabled>Add habit</button>
+</section>
+
+<script>
+(() => {
+'use strict';
+
+// Same Firebase project as Food Tracker, so the same accounts work here. These are the public web settings.
+const FIREBASE_CONFIG = {
+  "apiKey": "AIzaSyBVHrWOo_zWyp0Q0abq8UFBMO4tjVnAEE0",
+  "authDomain": "food-tracker-52cc3.firebaseapp.com",
+  "projectId": "food-tracker-52cc3",
+  "storageBucket": "food-tracker-52cc3.firebasestorage.app",
+  "messagingSenderId": "273365467478",
+  "appId": "1:273365467478:web:a45ab89113207e09e896f7"
+};
+
+const PALETTE = { coral:'#FF6B4A', amber:'#FFB800', mint:'#3DCC8E', sky:'#4FC3F7', blue:'#7C9CFF', pink:'#FF8FB8' };
+const COLOR_NAMES = { coral:'Coral', amber:'Amber', mint:'Mint', sky:'Sky', blue:'Periwinkle', pink:'Pink' };
+const COLOR_KEYS = Object.keys(PALETTE);
+const SUGGESTIONS = ['Drink water', 'Walk 20 minutes', 'Read 10 pages', 'Stretch', 'Lights out by 11'];
+const LETTERS = ['S','M','T','W','T','F','S'];
+const $ = id => document.getElementById(id);
+
+/* ---------- dates (local time, YYYY-MM-DD keys) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => keyOf(new Date());
+const parse = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return keyOf(d); };
+const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function streakOf(set, t) {
+  let k = set.has(t) ? t : addDays(t, -1), n = 0;
+  while (set.has(k)) { n++; k = addDays(k, -1); }
+  return n;
+}
+function bestOf(sorted) {
+  let best = 0, run = 0, prev = null;
+  for (const k of sorted) {
+    run = prev && addDays(prev, 1) === k ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = k;
+  }
+  return best;
+}
+function last30(h, t) {
+  const first = h.done[0] && h.done[0] < h.since ? h.done[0] : h.since;
+  const start = first > addDays(t, -29) ? first : addDays(t, -29);
+  const span = Math.max(1, diffDays(start, t) + 1);
+  let n = 0;
+  for (const k of h.done) if (k >= start && k <= t) n++;
+  return Math.round(100 * n / span);
+}
+
+/* ---------- state ---------- */
+const habits = new Map();
+let auth = null, db = null, uid = null, unsub = null, FV = null;
+let loaded = false, gotSnapshot = false, loadTimer = null, delTimer = null;
+let sheet = null, lastDay = today();
+const notices = { save: '', slow: '' };
+
+const el = {
+  app: $('app'), loadView: $('loadView'), authView: $('authView'), loadMsg: $('loadMsg'),
+  dnum: $('dnum'), dow: $('dow'), my: $('my'), ribbon: $('ribbon'), sum: $('sum'),
+  notice: $('notice'), status: $('status'), list: $('list'), empty: $('empty'), chips: $('chips'), fab: $('fab'),
+  emptyTitle: $('emptyTitle'), emptyText: $('emptyText'),
+  acct: $('acct'), logout: $('logoutBtn'),
+  scrim: $('scrim'), sheet: $('sheet'), title: $('sheetTitle'), close: $('closeSheet'), name: $('nameInput'),
+  swatches: $('swatches'), detail: $('detail'), statCur: $('statCur'), statBest: $('statBest'), statPct: $('statPct'),
+  prev: $('prevMonth'), next: $('nextMonth'), month: $('monthLabel'), cal: $('cal'), del: $('delBtn'), add: $('addBtn')
+};
+
+function fromDoc(id, d) {
+  const done = Array.isArray(d.done) ? [...new Set(d.done.filter(x => typeof x === 'string' && KEY_RE.test(x)))].sort() : [];
+  return {
+    id,
+    name: String(d.name || 'Untitled').slice(0, 40),
+    color: PALETTE[d.color] ? d.color : 'coral',
+    order: Number(d.order) || 0,
+    since: typeof d.since === 'string' && KEY_RE.test(d.since) ? d.since : (done[0] || today()),
+    done
+  };
+}
+const ordered = () => [...habits.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+
+function setNotice(key, text) {
+  notices[key] = text;
+  el.notice.textContent = notices.save || notices.slow || '';
+}
+
+/* ---------- accounts and syncing ---------- */
+function habitsRef() { return db.collection('users').doc(uid).collection('habits'); }
+
+function syncError(err) {
+  const code = err && err.code ? String(err.code) : '';
+  if (code.indexOf('permission-denied') !== -1) {
+    setNotice('save', 'Could not save: the database rules do not allow habits yet (permission denied). Add a rule for users/{uid}/habits in Firebase.');
+  } else {
+    setNotice('save', 'Could not sync: ' + (code || (err && err.message) || 'unknown error') + '.');
+  }
+}
+function authError(err) {
+  const code = err && err.code ? String(err.code) : '';
+  if (code === 'auth/invalid-email') return 'That email does not look right.';
+  if (code === 'auth/user-disabled') return 'That account has been disabled.';
+  if (code === 'auth/too-many-requests') return 'Too many tries. Wait a few minutes and try again.';
+  if (code === 'auth/network-request-failed') return 'No internet. Check your connection and try again.';
+  if (code === 'auth/operation-not-allowed') return 'Email sign-in is not turned on in Firebase yet.';
+  if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential' ||
+      code === 'auth/invalid-login-credentials') return 'Wrong email or password.';
+  return 'Something went wrong' + (code ? ' (' + code + ')' : '') + '. Try again.';
+}
+function showView(name) {
+  el.loadView.hidden = name !== 'load';
+  el.authView.hidden = name !== 'auth';
+  el.app.hidden = name !== 'app';
+  el.fab.hidden = name !== 'app';
+  window.scrollTo(0, 0);
+}
+function showFatal(msg) { el.loadMsg.textContent = msg; showView('load'); }
+
+function setLoaded() {
+  if (loaded) return;
+  loaded = true;
+  clearTimeout(loadTimer);
+  el.fab.disabled = false;
+}
+function onSnap(snap) {
+  habits.clear();
+  snap.forEach(d => habits.set(d.id, fromDoc(d.id, d.data())));
+  gotSnapshot = true;
+  if (!snap.metadata.fromCache) { setNotice('slow', ''); setLoaded(); }
+  else if (habits.size) setLoaded();
+  render();
+}
+function onSnapError(err) {
+  clearTimeout(loadTimer);
+  const code = err && err.code ? String(err.code) : '';
+  setNotice('slow', code.indexOf('permission-denied') !== -1
+    ? 'Your Firebase rules do not allow habits yet (permission denied). Add a rule for users/{uid}/habits.'
+    : 'Lost the connection to your habits' + (code ? ' (' + code + ')' : '') + '. Refresh the page to reconnect.');
+  loaded = true;
+  el.fab.disabled = true;
+  render();
+}
+function stopListening() { if (unsub) { unsub(); unsub = null; } }
+function onUser(user) {
+  stopListening();
+  clearTimeout(loadTimer);
+  habits.clear();
+  loaded = false; gotSnapshot = false;
+  setNotice('save', ''); setNotice('slow', '');
+  el.fab.disabled = true;
+  if (sheet) closeSheet();
+  if (!user) { uid = null; showView('auth'); return; }
+  uid = user.uid;
+  el.acct.textContent = 'Signed in as ' + (user.email || '');
+  $('authPass').value = '';
+  showView('app');
+  loadTimer = setTimeout(() => {
+    if (loaded) return;
+    if (gotSnapshot) { setNotice('slow', 'Showing what is saved on this device. It will sync when you are back online.'); setLoaded(); render(); }
+    else setNotice('slow', 'Still trying to reach your habits. They will appear when the connection is back.');
+  }, 10000);
+  render();
+  unsub = habitsRef().onSnapshot(onSnap, onSnapError);
+}
+function startApp() {
+  if (typeof firebase === 'undefined') { showFatal('Could not load the account system. Check your internet and refresh the page.'); return; }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth();
+  db = firebase.firestore();
+  FV = firebase.firestore.FieldValue;
+  try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+  auth.onAuthStateChanged(onUser);
+}
+
+/* ---------- actions ---------- */
+function toggle(id, k) {
+  const h = habits.get(id);
+  if (!h || k > today()) return;
+  const on = !h.done.includes(k);
+  const s = new Set(h.done);
+  if (on) s.add(k); else s.delete(k);
+  h.done = [...s].sort();
+  const upd = { done: on ? FV.arrayUnion(k) : FV.arrayRemove(k) };
+  if (on && k < h.since) { h.since = k; upd.since = k; }
+  habitsRef().doc(id).update(upd).then(() => setNotice('save', '')).catch(syncError);
+  render();
+}
+function nextColor() { return COLOR_KEYS[habits.size % COLOR_KEYS.length]; }
+function addHabit(name, color) {
+  name = name.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!name) return null;
+  const ref = habitsRef().doc();
+  const h = { id: ref.id, name, color: PALETTE[color] ? color : nextColor(), order: Date.now(), since: today(), done: [] };
+  habits.set(h.id, h);
+  ref.set({ name: h.name, color: h.color, order: h.order, since: h.since, done: [] }).then(() => setNotice('save', '')).catch(syncError);
+  render();
+  return h.id;
+}
+function updateHabit(id, fields) {
+  const h = habits.get(id);
+  if (!h) return;
+  Object.assign(h, fields);
+  habitsRef().doc(id).update(fields).then(() => setNotice('save', '')).catch(syncError);
+  render();
+}
+function removeHabit(id) {
+  habits.delete(id);
+  habitsRef().doc(id).delete().then(() => setNotice('save', '')).catch(syncError);
+  render();
+}
+
+/* ---------- rendering: header, ribbon, list ---------- */
+function makeRow(id) {
+  const row = document.createElement('article');
+  row.className = 'row';
+  row.dataset.id = id;
+  row.innerHTML =
+    '<button type="button" class="check" data-act="toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>' +
+    '<button type="button" class="head" data-act="open"><span class="name"></span><span class="streak"><b></b><i>day streak</i></span></button>' +
+    '<div class="strip" role="group"></div>';
+  const strip = row.querySelector('.strip');
+  for (let i = 0; i < 7; i++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'day'; b.dataset.act = 'day';
+    strip.appendChild(b);
+  }
+  return row;
+}
+function updateRow(row, h, t) {
+  const set = new Set(h.done), doneToday = set.has(t), n = streakOf(set, t);
+  row.style.setProperty('--c', PALETTE[h.color]);
+  row.querySelector('.name').textContent = h.name;
+  row.querySelector('.streak b').textContent = n;
+  row.querySelector('.streak').classList.toggle('zero', n === 0);
+  const chk = row.querySelector('.check');
+  chk.classList.toggle('on', doneToday);
+  chk.setAttribute('aria-pressed', String(doneToday));
+  chk.setAttribute('aria-label', 'Done today: ' + h.name);
+  row.querySelector('.head').setAttribute('aria-label', h.name + ', ' + n + '-day streak. Open details');
+  row.querySelector('.strip').setAttribute('aria-label', h.name + ', last 7 days');
+  row.querySelectorAll('.day').forEach((btn, i) => {
+    const k = addDays(t, i - 6), d = parse(k), on = set.has(k);
+    btn.dataset.k = k;
+    btn.textContent = LETTERS[d.getDay()];
+    btn.classList.toggle('on', on);
+    btn.classList.toggle('today', i === 6);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', h.name + ', ' + d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }));
+  });
+}
+function renderList(items, t) {
+  const rows = new Map([...el.list.children].map(r => [r.dataset.id, r]));
+  const keep = new Set();
+  let ref = el.list.firstChild;
+  for (const h of items) {
+    keep.add(h.id);
+    let row = rows.get(h.id);
+    if (!row) row = makeRow(h.id);
+    updateRow(row, h, t);
+    if (row === ref) ref = ref.nextSibling;
+    else el.list.insertBefore(row, ref);
+  }
+  for (const [id, row] of rows) if (!keep.has(id)) row.remove();
+}
+function render() {
+  if (!uid) return;
+  const t = today(), now = new Date(), items = ordered();
+  lastDay = t;
+  el.dnum.textContent = now.getDate();
+  el.dow.textContent = now.toLocaleDateString(undefined, { weekday: 'long' });
+  el.my.textContent = now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  el.ribbon.replaceChildren();
+  if (!items.length) { const s = document.createElement('span'); s.className = 'seg'; el.ribbon.append(s); }
+  for (const h of items) {
+    const s = document.createElement('span');
+    s.className = 'seg' + (h.done.includes(t) ? ' on' : '');
+    s.style.setProperty('--c', PALETTE[h.color]);
+    el.ribbon.append(s);
+  }
+  const done = items.filter(h => h.done.includes(t)).length;
+  if (!loaded) el.sum.textContent = '';
+  else if (!items.length) el.sum.textContent = 'No habits yet.';
+  else if (done === items.length) el.sum.textContent = 'All ' + items.length + ' done today.';
+  else el.sum.textContent = done + ' of ' + items.length + ' done today';
+
+  el.status.hidden = loaded;
+  const unused = SUGGESTIONS.filter(s => !items.some(h => h.name.toLowerCase() === s.toLowerCase()));
+  el.empty.hidden = !(loaded && items.length < 3 && unused.length > 0);
+  el.emptyTitle.textContent = items.length ? 'Add a few more' : 'Start a chain';
+  el.emptyText.textContent = items.length ? 'Tap one to add it, or use New habit below.' : 'Pick a few to begin, or add your own below.';
+  el.chips.querySelectorAll('.chip').forEach(c => { c.hidden = !unused.includes(c.dataset.text); });
+  renderList(items, t);
+  if (sheet) renderSheet();
+}
+
+/* ---------- empty-state suggestions ---------- */
+SUGGESTIONS.forEach(text => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip'; b.textContent = '+ ' + text; b.dataset.text = text;
+  el.chips.appendChild(b);
+});
+el.chips.addEventListener('click', e => {
+  const b = e.target.closest('.chip');
+  if (b) addHabit(b.dataset.text, nextColor());
+});
+
+/* ---------- list events ---------- */
+el.list.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const id = t.closest('.row').dataset.id;
+  if (t.dataset.act === 'toggle') {
+    toggle(id, today());
+    const chk = el.list.querySelector('.row[data-id="' + id + '"] .check');
+    if (chk && chk.classList.contains('on')) {
+      chk.classList.remove('pop'); void chk.offsetWidth; chk.classList.add('pop');
+    }
+  } else if (t.dataset.act === 'day') toggle(id, t.dataset.k);
+  else if (t.dataset.act === 'open') openSheet('edit', id, t);
+});
+
+/* ---------- sheet ---------- */
+COLOR_KEYS.forEach(key => {
+  const label = document.createElement('label');
+  label.className = 'sw';
+  label.style.setProperty('--c', PALETTE[key]);
+  const input = document.createElement('input');
+  input.type = 'radio'; input.name = 'color'; input.value = key; input.className = 'vh';
+  input.setAttribute('aria-label', COLOR_NAMES[key]);
+  label.append(input, document.createElement('span'));
+  el.swatches.append(label);
+});
+const swatchInputs = [...el.swatches.querySelectorAll('input')];
+
+const calCells = [];
+for (let i = 0; i < 42; i++) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  el.cal.appendChild(b);
+  calCells.push(b);
+}
+
+function openSheet(kind, id, opener) {
+  const n = new Date();
+  sheet = { mode: kind, id: id || null, month: { y: n.getFullYear(), m: n.getMonth() }, color: nextColor(), opener };
+  const h = kind === 'edit' ? habits.get(id) : null;
+  el.title.textContent = kind === 'edit' ? 'Edit habit' : 'New habit';
+  el.name.value = h ? h.name : '';
+  el.detail.hidden = kind !== 'edit';
+  el.add.hidden = kind !== 'new';
+  el.add.disabled = !el.name.value.trim();
+  resetDelete();
+  renderSheet();
+  el.sheet.inert = false;
+  el.sheet.setAttribute('aria-hidden', 'false');
+  el.app.inert = true; el.fab.inert = true;
+  document.documentElement.classList.add('locked');
+  el.scrim.classList.add('open');
+  el.sheet.classList.add('open');
+  el.sheet.scrollTop = 0;
+  setTimeout(() => (kind === 'new' ? el.name : el.close).focus({ preventScroll: true }), 80);
+}
+function closeSheet() {
+  if (!sheet) return;
+  const opener = sheet.opener;
+  sheet = null;
+  resetDelete();
+  el.sheet.classList.remove('open');
+  el.scrim.classList.remove('open');
+  el.sheet.setAttribute('aria-hidden', 'true');
+  el.sheet.inert = true;
+  el.app.inert = false; el.fab.inert = false;
+  document.documentElement.classList.remove('locked');
+  if (document.activeElement && el.sheet.contains(document.activeElement)) document.activeElement.blur();
+  if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+}
+function renderSheet() {
+  const h = sheet.mode === 'edit' ? habits.get(sheet.id) : null;
+  if (sheet.mode === 'edit' && !h) { closeSheet(); return; }
+  const color = h ? h.color : sheet.color;
+  el.sheet.style.setProperty('--c', PALETTE[color]);
+  swatchInputs.forEach(i => { i.checked = i.value === color; });
+  if (!h) return;
+  const t = today(), set = new Set(h.done);
+  el.statCur.textContent = streakOf(set, t);
+  el.statBest.textContent = bestOf(h.done);
+  el.statPct.textContent = last30(h, t) + '%';
+
+  const { y, m } = sheet.month;
+  const first = new Date(y, m, 1), lead = first.getDay(), days = new Date(y, m + 1, 0).getDate();
+  const rows = Math.ceil((lead + days) / 7);
+  el.month.textContent = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const cur = new Date();
+  el.next.disabled = y > cur.getFullYear() || (y === cur.getFullYear() && m >= cur.getMonth());
+  calCells.forEach((b, i) => {
+    const dn = i - lead + 1;
+    b.classList.toggle('gone', i >= rows * 7);
+    const valid = dn >= 1 && dn <= days;
+    b.classList.toggle('void', !valid);
+    if (!valid) { b.textContent = ''; b.removeAttribute('data-k'); b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); return; }
+    const k = y + '-' + pad(m + 1) + '-' + pad(dn), on = set.has(k), future = k > t;
+    b.tabIndex = 0; b.removeAttribute('aria-hidden');
+    b.dataset.k = k; b.textContent = dn; b.disabled = future;
+    b.classList.toggle('on', on);
+    b.classList.toggle('today', k === t);
+    b.classList.toggle('future', future);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', parse(k).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
+  });
+}
+function resetDelete() {
+  clearTimeout(delTimer);
+  el.del.classList.remove('armed');
+  el.del.textContent = 'Delete habit';
+}
+
+el.close.addEventListener('click', closeSheet);
+el.scrim.addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) closeSheet(); });
+el.fab.addEventListener('click', () => openSheet('new', null, el.fab));
+
+el.name.addEventListener('input', () => { if (sheet && sheet.mode === 'new') el.add.disabled = !el.name.value.trim(); });
+el.name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (sheet && sheet.mode === 'new') el.add.click(); else el.name.blur(); } });
+el.name.addEventListener('change', () => {
+  if (!sheet || sheet.mode !== 'edit') return;
+  const h = habits.get(sheet.id);
+  if (!h) return;
+  const v = el.name.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!v) { el.name.value = h.name; return; }
+  if (v !== h.name) updateHabit(h.id, { name: v });
+  el.name.value = v;
+});
+el.swatches.addEventListener('change', e => {
+  const key = e.target.value;
+  if (!PALETTE[key] || !sheet) return;
+  if (sheet.mode === 'new') { sheet.color = key; renderSheet(); return; }
+  const h = habits.get(sheet.id);
+  if (h && h.color !== key) updateHabit(h.id, { color: key });
+});
+el.add.addEventListener('click', () => {
+  if (!sheet || sheet.mode !== 'new') return;
+  const id = addHabit(el.name.value, sheet.color);
+  if (!id) return;
+  sheet.opener = el.fab;
+  closeSheet();
+  const row = el.list.querySelector('.row[data-id="' + id + '"]');
+  if (row) row.scrollIntoView({ block: 'nearest' });
+});
+el.cal.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b && b.dataset.k && sheet && sheet.mode === 'edit') toggle(sheet.id, b.dataset.k);
+});
+el.prev.addEventListener('click', () => {
+  if (!sheet) return;
+  const mm = sheet.month; mm.m--; if (mm.m < 0) { mm.m = 11; mm.y--; }
+  renderSheet();
+});
+el.next.addEventListener('click', () => {
+  if (!sheet) return;
+  const mm = sheet.month; mm.m++; if (mm.m > 11) { mm.m = 0; mm.y++; }
+  renderSheet();
+});
+el.del.addEventListener('click', () => {
+  if (!sheet || sheet.mode !== 'edit') return;
+  if (!el.del.classList.contains('armed')) {
+    el.del.classList.add('armed');
+    el.del.textContent = 'Tap again to delete for good';
+    delTimer = setTimeout(resetDelete, 3500);
+    return;
+  }
+  const id = sheet.id;
+  sheet.opener = null;
+  closeSheet();
+  removeHabit(id);
+});
+
+/* ---------- log in, reset, log out ---------- */
+let resetTimer = null;
+function resetLink(sec) {
+  clearInterval(resetTimer);
+  const b = $('forgotBtn');
+  const tick = () => {
+    if (sec <= 0) { clearInterval(resetTimer); b.disabled = false; b.textContent = 'Forgot password?'; return; }
+    b.disabled = true; b.textContent = 'Send again in ' + sec + 's'; sec--;
+  };
+  tick();
+  if (sec > 0) resetTimer = setInterval(tick, 1000);
+}
+$('showPass').addEventListener('change', e => { $('authPass').type = e.target.checked ? 'text' : 'password'; });
+$('forgotBtn').addEventListener('click', async () => {
+  const email = $('authEmail').value.trim();
+  $('authErr').textContent = ''; $('authOk').textContent = '';
+  if (!email) { $('authErr').textContent = 'Type your email in the Email box first, then tap Forgot password.'; $('authEmail').focus(); return; }
+  const b = $('forgotBtn');
+  b.disabled = true; b.textContent = 'Sending...';
+  let sent = false;
+  try { await auth.sendPasswordResetEmail(email); sent = true; }
+  catch (err) {
+    const code = err && err.code ? String(err.code) : '';
+    if (code === 'auth/user-not-found') sent = true;   // never reveal whether an email has an account
+    else if (code === 'auth/too-many-requests') $('authErr').textContent = 'Too many reset emails. Wait a few minutes and try again.';
+    else $('authErr').textContent = authError(err);
+  }
+  if (sent) {
+    $('authOk').textContent = 'If ' + email + ' has an account, a reset email is on its way. It comes from "Food Tracker" and often lands in Spam or Junk, so check there. Open the link, type a new password, then come back here and log in.';
+    resetLink(60);
+  } else resetLink(0);
+});
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('authEmail').value.trim(), pass = $('authPass').value;
+  $('authErr').textContent = ''; $('authOk').textContent = '';
+  if (!email || !pass) { $('authErr').textContent = 'Type your email and password.'; return; }
+  $('authSubmit').disabled = true;
+  try { await auth.signInWithEmailAndPassword(email, pass); }
+  catch (err) { $('authErr').textContent = authError(err); }
+  $('authSubmit').disabled = false;
+});
+el.logout.addEventListener('click', () => { if (auth) auth.signOut(); });
+
+/* ---------- day rollover ---------- */
+function checkDay() { if (uid && today() !== lastDay) render(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+window.addEventListener('focus', checkDay);
+setInterval(checkDay, 20000);
+
+startApp();
+})();
+</script>
+</body>
+</html>
